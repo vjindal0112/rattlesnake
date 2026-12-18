@@ -1,0 +1,173 @@
+use std::fmt::Write;
+
+type Point = (f64, f64);
+
+fn mix(a: Point, b: Point, t: f64) -> Point {
+    (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+}
+
+// A ribbon coordinate is distance along the spine, then a fraction of
+// the radius across it. Store a cross section at each unit of arc length.
+#[derive(Copy, Clone)]
+struct Section {
+    center: Point,
+    normal: Point,
+}
+
+#[derive(Drop)]
+pub struct Spine {
+    sections: Vec<Section>,
+    tip: Point,
+    radius: f64,
+    remainder: f64,
+}
+
+impl Spine {
+    pub fn new(start: Point, radius: f64) -> Spine {
+        Spine { sections: Vec::new(), tip: start, radius, remainder: 0.0 }
+    }
+
+    pub fn bend(&mut self, a: Point, b: Point, end: Point, radius: f64) {
+        let start = self.tip;
+        let mut prev = start;
+        for i in 1..=160 {
+            let t = i as f64 / 160.0;
+            let u = mix(start, a, t);
+            let v = mix(a, b, t);
+            let w = mix(b, end, t);
+            let left = mix(u, v, t);
+            let right = mix(v, w, t);
+            let next = mix(left, right, t);
+            let length = (next.0 - prev.0).hypot(next.1 - prev.1);
+            while self.remainder < length {
+                let fraction = self.remainder / length;
+                let s = (i as f64 - 1.0 + fraction) / 160.0;
+                let first = mix(mix(start, a, s), mix(a, b, s), s);
+                let second = mix(mix(a, b, s), mix(b, end, s), s);
+                let tangent = (second.0 - first.0, second.1 - first.1);
+                let scale = (self.radius + (radius - self.radius) * s) / tangent.0.hypot(tangent.1);
+                self.sections.push(Section {
+                    center: mix(prev, next, fraction),
+                    normal: (-tangent.1 * scale, tangent.0 * scale),
+                });
+                self.remainder += 1.0;
+            }
+            self.remainder -= length;
+            prev = next;
+        }
+        self.tip = end;
+        self.radius = radius;
+    }
+
+    fn at(&self, svg: &mut String, x: f64, y: f64) {
+        let last = self.sections.len() - 1;
+        let i = (x.max(0.0) as usize).min(last - 1);
+        let a = self.sections[i];
+        let b = self.sections[i + 1];
+        let t = (x - i as f64).clamp(0.0, 1.0);
+        let p = mix(a.center, b.center, t);
+        let n = mix(a.normal, b.normal, t);
+        write!(svg, "{:.2} {:.2} ", p.0 + y * n.0, p.1 + y * n.1).unwrap();
+    }
+
+    fn strip(&self, svg: &mut String, start: f64, end: f64, top: f64, bottom: f64, color: &str) {
+        let steps = ((end - start) / 6.0) as usize + 1;
+        write!(svg, "<path fill='{}' d='M", color).unwrap();
+        for i in 0..=steps {
+            self.at(svg, start + (end - start) * i as f64 / steps as f64, top);
+        }
+        for i in 0..=steps {
+            self.at(svg, end - (end - start) * i as f64 / steps as f64, bottom);
+        }
+        svg.push_str("Z'/>");
+    }
+
+    fn diamond(&self, svg: &mut String, x: f64, y: f64, width: f64, height: f64, color: &str) {
+        write!(svg, "<path fill='{}' d='M", color).unwrap();
+        for i in 0..4 {
+            let dx = if i == 0 || i == 3 { -width } else { width };
+            let dy = if i < 2 { -height } else { height };
+            for j in 0..8 {
+                let t = if i % 2 == 0 { j as f64 / 8.0 } else { 1.0 - j as f64 / 8.0 };
+                self.at(svg, x + dx * (1.0 - t), y + dy * t);
+            }
+        }
+        svg.push_str("Z'/>");
+    }
+
+    pub fn skin(&self, svg: &mut String, diamonds: usize) {
+        let length = (self.sections.len() - 1) as f64;
+        self.strip(svg, 0.0, length, -1.08, 1.09, "#100f20");
+        self.strip(svg, 0.0, length, -1.0, 1.0, "#d77642");
+        self.strip(svg, 0.0, length, -1.0, 0.91, "#ffcf82");
+        self.strip(svg, 0.0, length, -1.0, 0.77, "#ffe7a7");
+        self.strip(svg, 0.0, length, -1.0, 0.68, "#101d2b");
+        self.strip(svg, 0.0, length, -0.95, 0.60, "#16434a");
+        self.strip(svg, 0.0, length, -0.95, 0.28, "#24716d");
+        self.strip(svg, 0.0, length, -0.95, -0.54, "#43a18d");
+        self.strip(svg, 0.0, length, -1.0, -0.93, "#ffdc88");
+
+        let pitch = length / diamonds as f64;
+        for i in 0..diamonds {
+            let x = (i as f64 + 0.5) * pitch;
+            self.diamond(svg, x, -0.18, pitch * 0.53, 0.74, "#101728");
+            self.diamond(svg, x, -0.18, pitch * 0.46, 0.66, "#ffda85");
+            self.diamond(svg, x, -0.18, pitch * 0.40, 0.58, "#e57239");
+            self.diamond(svg, x, -0.18, pitch * 0.34, 0.51, "#101829");
+            self.diamond(svg, x, -0.18, pitch * 0.13, 0.19, "#ba4736");
+            self.diamond(svg, x, -0.18, pitch * 0.069, 0.10, "#ffaf4d");
+            for y in [-0.67, 0.33] {
+                self.diamond(svg, x - pitch * 0.5, y, 14.0, 0.17, "#101829");
+                self.diamond(svg, x - pitch * 0.5, y, 7.0, 0.09, "#ffd37e");
+            }
+        }
+
+        // Stagger the rows of keeled scales. Both the highlights and the
+        // shadow cuts follow the same deformation as the large markings.
+        let spacing = pitch / 9.0;
+        for row in 0..11 {
+            let y = -0.88 + row as f64 * 0.14;
+            let mut x = spacing * (0.6 + (row % 2) as f64 * 0.5);
+            svg.push_str("<path fill='#070d20' opacity='.28' d='");
+            while x + 6.0 < length {
+                svg.push('M');
+                self.at(svg, x - 6.0, y);
+                self.at(svg, x, y + 0.069);
+                self.at(svg, x + 6.0, y);
+                self.at(svg, x, y + 0.026);
+                svg.push('Z');
+                x += spacing;
+            }
+            svg.push_str("'/>");
+        }
+
+        svg.push_str("<path fill='#652b2b' opacity='.64' d='");
+        let mut x = pitch / 8.0;
+        while x < length {
+            svg.push('M');
+            self.at(svg, x - 4.0, 0.65);
+            self.at(svg, x, 0.65);
+            self.at(svg, x + 6.0, 1.0);
+            svg.push('Z');
+            x += pitch / 6.0;
+        }
+        svg.push_str("'/>");
+    }
+
+    pub fn bands(&self, svg: &mut String) {
+        let length = (self.sections.len() - 1) as f64;
+        self.strip(svg, 0.0, length, -1.12, 1.12, "#100f20");
+        for i in 0..14 {
+            let start = i as f64 * length / 14.0;
+            let end = start + length / 14.0;
+            if i % 2 == 0 {
+                self.strip(svg, start, end, -1.0, 1.0, "#9f5442");
+                self.strip(svg, start, end, -1.0, 0.63, "#ffc677");
+                self.strip(svg, start, end, -1.0, -0.04, "#fff2bf");
+            } else {
+                self.strip(svg, start, end, -1.0, 0.15, "#234052");
+                self.strip(svg, start, end, -1.0, -0.70, "#47847d");
+            }
+        }
+    }
+}

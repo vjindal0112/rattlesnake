@@ -1,0 +1,157 @@
+#![targets("x86_64-linux")]
+
+mod body;
+mod desert;
+use body::Spine;
+use std::fmt::Write;
+
+const FRAMES: usize = 384;
+const TAU: f64 = 6.283185307179586;
+
+fn pulse(t: f64, center: f64, half_width: f64) -> f64 {
+    let offset = ((t - center) / half_width).clamp(-1.0, 1.0);
+    0.5 + 0.5 * (offset * TAU * 0.5).cos()
+}
+
+fn tail(svg: &mut String, t: f64) {
+    let warning = pulse(t, 0.29, 0.16) + pulse(t, 0.77, 0.20);
+    let shake = warning * (TAU * 85.0 * t).sin();
+    let sway = (TAU * 3.0 * t).sin();
+    let x = 786.0 + 14.0 * sway + 5.0 * shake;
+    let y = 440.0 + 10.0 * (TAU * 2.0 * t).cos() - 29.0 * warning;
+    let mut tail = Spine::new((x, y), 20.0);
+    tail.bend((x - 28.0, y + 67.0), (864.0, 530.0), (791.0, 632.0), 42.0);
+    tail.bend((750.0, 690.0), (681.0, 705.0), (655.0, 700.0), 60.0);
+    tail.bands(svg);
+
+    let angle = 20.0 + 10.0 * sway;
+    write!(svg, "<g transform='translate({:.2} {:.2}) rotate({:.2})'>", x, y, angle).unwrap();
+    if warning > 0.01 {
+        write!(svg, "<g opacity='{:.2}' fill='#ffe18a'>", warning).unwrap();
+        for direction in [-1, 1] {
+            write!(svg, "<path transform='scale({} 1)' d='M41 -135Q61 -105 41 -69Q52 -101 41 -135M60 -125Q75 -107 60 -84Q68 -106 60 -125'/>", direction).unwrap();
+        }
+        svg.push_str("</g>");
+    }
+    write!(svg, "<g transform='rotate({:.2})'>", 12.0 * shake).unwrap();
+    for i in 0..7 {
+        let size = 1.05 - i as f64 * 0.084;
+        let height = i * (47 - 2 * i) / 2;
+        write!(svg, "<g transform='translate(0 -{}) scale({:.3})'>", height, size).unwrap();
+        svg.push_str(r##"
+            <path d="M-19 6Q-32 -1 -22 -15L-16 -26Q-12 -35 0 -35Q12 -35 16 -26L22 -15Q32 -1 19 6Q0 13 -19 6Z" fill="#bd5e34" stroke="#131223" stroke-width="6"/>
+            <path d="M-20 -2Q-23 -10 -13 -23Q-7 -31 3 -30L12 -23L15 -10Q7 2 -20 -2" fill="#ffb539"/>
+            <path d="M-21 -4Q-17 -23 -6 -26L-3 -11Z" fill="#fff4bd"/>
+            <path d="M5 -1L12 -15L11 -4Z" fill="#ac4b28"/>
+        </g>"##);
+    }
+    svg.push_str("</g></g>");
+}
+
+fn snake(svg: &mut String, t: f64) {
+    let phase = t * TAU;
+    let breath = (phase * 2.0).sin();
+    let lift = pulse(t, 0.26, 0.16) + pulse(t, 0.73, 0.17);
+    let lunge = pulse(t, 0.385, 0.068) + pulse(t, 0.855, 0.087);
+    let dx = 25.0 * phase.cos() + 41.0 * lift - 62.0 * lunge;
+    let dy = 14.0 * breath - 43.0 * lift + 27.0 * lunge;
+
+    tail(svg, t);
+    let mut base = Spine::new((398.0, 563.0), 68.0);
+    base.bend((276.0, 563.0), (188.0, 583.0), (188.0, 673.0), 70.0);
+    base.bend((188.0, 772.0), (366.0, 784.0), (478.0, 784.0), 76.0 + 3.0 * breath);
+    base.bend((665.0, 784.0), (777.0, 745.0), (777.0, 651.0), 72.0);
+    base.bend((777.0, 566.0), (713.0, 543.0), (604.0, 543.0), 65.0);
+    base.skin(svg, 12);
+
+    svg.push_str(r##"
+        <ellipse cx="491" cy="601" rx="233" ry="120" fill="#0a101e"/>
+        <ellipse cx="490" cy="682" rx="278" ry="82" fill="#070d1d" opacity=".58"/>"##);
+    let mut coil = Spine::new((550.0, 506.0), 62.0);
+    coil.bend((482.0, 506.0), (419.0, 530.0), (327.0, 528.0), 64.0);
+    coil.skin(svg, 2);
+
+    let mut neck = Spine::new((435.0 + dx, 280.0 + dy), 48.0);
+    let turn = 510.0 + 14.0 * phase.sin();
+    neck.bend((667.0 + dx, 251.0 + dy), (687.0, 420.0 + dy * 0.6), (turn, 459.0 + dy * 0.4), 58.0);
+    neck.bend((383.0, 487.0 + dy * 0.4), (300.0, 480.0), (300.0, 574.0), 66.0);
+    let front = 670.0 + breath * 6.0;
+    neck.bend((300.0, 657.0), (407.0, front), (493.0, front), 69.0);
+    neck.bend((593.0, front), (692.0, 650.0), (692.0, 581.0), 69.0);
+    neck.bend((692.0, 512.0), (629.0, 506.0), (547.0, 506.0), 62.0);
+    neck.skin(svg, 13);
+    svg.push_str(r##"
+        <radialGradient id="shade">
+            <stop stop-color="#090e21" stop-opacity=".93"/>
+            <stop offset=".55" stop-color="#090e21" stop-opacity=".64"/>
+            <stop offset="1" stop-color="#090e21" stop-opacity="0"/>
+        </radialGradient>
+        <ellipse cx="492" cy="562" rx="188" ry="59" fill="url(#shade)"/>"##);
+
+    write!(svg, "<g transform='translate({:.2} {:.2}) rotate({:.2} 435 280)'>", dx, dy, 4.0 * breath - 7.0 * lunge).unwrap();
+    head(svg, t);
+    svg.push_str("</g>");
+}
+
+fn head(svg: &mut String, t: f64) {
+    let flick = pulse(t, 0.10, 0.068) + pulse(t, 0.41, 0.059)
+        + pulse(t, 0.495, 0.042) + pulse(t, 0.88, 0.061);
+    if flick > 0.01 {
+        let twist = 15.0 * (TAU * 14.0 * t).sin();
+        write!(svg, "<g transform='translate(257 303) scale({:.3} {:.3}) rotate({:.2})'>", flick, flick.sqrt(), twist).unwrap();
+        svg.push_str(r##"
+            <path d="M0 -6C-39 -10 -56 26 -99 20Q-119 20 -157 4L-119 26L-153 49Q-121 36 -103 30C-51 35 -39 4 0 6Z"
+                fill="#ed3945" stroke="#171125" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M-18 -1C-61 7 -59 30 -111 23Q-74 35 -18 -1" fill="#ff9582"/>
+        </g>"##);
+    }
+    svg.push_str(r##"
+    <g stroke="#0d1322" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M247 289Q237 317 268 328Q340 360 419 342L479 307L366 278Z" fill="#c45d39" stroke-width="7"/>
+        <path d="M248 297Q253 325 309 331Q394 338 428 313L362 292Z" fill="#ffe29b" stroke="none"/>
+        <path d="M264 307L277 325L271 308M287 312L301 332L296 314M314 314L328 334L322 314M342 314L360 332L350 313M373 311L393 327L383 310" fill="#d08246" stroke="none"/>
+        <path d="M242 301Q232 294 236 269Q239 252 263 249L294 243Q334 208 385 204Q472 191 508 241L525 269Q487 298 454 322L425 332L404 313Q329 320 270 305Z"
+            fill="#19434a" stroke-width="8"/>
+        <path d="M239 284Q239 255 265 254L299 246Q353 197 443 211Q486 219 509 252L485 242Q432 226 390 248L321 276Z" fill="#3e9a83" stroke="none"/>
+        <path d="M238 278Q241 254 265 253L296 245Q348 196 438 210Q476 216 500 238Q447 210 392 219L330 234L301 253L262 261Z" fill="#ffe199" stroke="none"/>
+        <path d="M360 246Q440 202 495 241L519 269L452 319L414 306Q445 273 360 246Z" fill="#0e1827" stroke="none"/>
+        <path d="M381 248Q435 231 494 253L502 264L460 295L474 268Z" fill="#ce6532" stroke="none"/>
+        <path d="M385 243Q447 224 493 250L498 258Q438 238 402 250Z" fill="#ffd579" stroke="none"/>
+        <path d="M404 273L456 282L434 303Z" fill="#21665c" stroke="none"/>
+        <path d="M239 285L293 276L320 292L367 283L449 312L425 328L403 309Q349 321 274 303L240 299Z" fill="#ffde91" stroke-width="3"/>
+        <path d="M247 291L287 285L318 299L368 290L414 306L367 299L316 306L276 297Z" fill="#fff4c6" stroke="none"/>
+        <path d="M261 283L267 302M282 280L289 306M301 282L313 310M328 291L337 313M353 287L362 312M379 288L388 310" stroke-width="2" opacity=".65"/>
+        <path d="M244 300Q261 298 289 307Q337 321 401 309" fill="none" stroke-width="5"/>
+        <path d="M254 270Q264 261 270 268Q267 275 255 275Z" fill="#0e1420" stroke-width="2"/>
+        <path d="M286 268Q296 253 309 266L300 281Z" fill="#101322" stroke="#e7af55" stroke-width="3"/>
+        <path d="M321 266Q353 301 389 260Q382 287 350 288Z" fill="#ffb442" stroke="none"/>
+        <circle cx="355" cy="254" r="28" fill="#f67824" stroke-width="7"/>
+        <circle cx="355" cy="254" r="22" fill="#ffd239" stroke="none"/>
+        <path d="M336 261Q351 276 374 260Q355 288 336 261" fill="#fff19c" stroke="none"/>
+    "##);
+    let pupil = 0.85 + 0.4 * (TAU * t).cos();
+    write!(svg, "<path transform='translate(352 254) scale({:.2} 1)' d='M0 -25Q-14 0 0 25Q14 0 0 -25Z' fill='#0b0e1e'/>", pupil).unwrap();
+    svg.push_str(r##"
+        <circle cx="346" cy="249" r="5.5" fill="#fffee1" stroke="none"/>
+        <circle cx="362" cy="261" r="2" fill="#fffacc" stroke="none"/>
+        <path d="M306 236Q348 249 389 218L361 214Q327 217 306 236" fill="#25786d" stroke="none"/>
+        <path d="M307 235Q342 248 388 220" fill="none" stroke-width="7"/>
+        <path d="M311 232Q338 213 372 215L350 223Q326 223 311 232" fill="#ffed9f" stroke="none"/>
+        <path d="M393 220L414 212L431 219L410 226ZM431 220L449 214L467 225L445 226ZM464 227L478 226L492 238ZM392 257L414 257L433 269L411 267ZM451 303L474 291L460 307ZM307 251L317 245L321 255Z" fill="#101c2b" stroke="none"/>
+        <path d="M396 218L410 217L405 221ZM432 218L447 218L442 222ZM419 281L437 285L428 289ZM476 271L487 265L484 276Z" fill="#fbd478" stroke="none"/>
+    </g>"##);
+}
+
+#[unconfined]
+fn main() {
+    for frame in 0..FRAMES {
+        let t = frame as f64 / FRAMES as f64;
+        let mut svg = String::from(r##"<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1440" viewBox="0 0 1000 1000">"##);
+        desert::sky(&mut svg, t);
+        snake(&mut svg, t);
+        desert::foreground(&mut svg, t);
+        svg.push_str("</svg>");
+        let filename = format!("frame{}.svg", frame);
+        std::fs::write(&filename, svg.as_bytes()).unwrap();
+    }
+}

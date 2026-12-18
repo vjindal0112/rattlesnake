@@ -1,0 +1,99 @@
+use std::fmt::Write;
+use crate::TAU;
+
+pub fn sky(svg: &mut String, t: f64) {
+    svg.push_str(r##"
+    <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#101934"/>
+            <stop offset=".23" stop-color="#422852"/>
+            <stop offset=".47" stop-color="#ad4051"/>
+            <stop offset=".72" stop-color="#fb7541"/>
+            <stop offset="1" stop-color="#ffc360"/>
+        </linearGradient>
+        <linearGradient id="sun" x2="0" y2="1">
+            <stop stop-color="#fff4b3"/>
+            <stop offset=".48" stop-color="#ffcc63"/>
+            <stop offset="1" stop-color="#ff6236"/>
+        </linearGradient>
+        <radialGradient id="flare">
+            <stop offset=".55" stop-color="#ff9720" stop-opacity=".7"/>
+            <stop offset="1" stop-color="#f55336" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="sand" x2="0" y2="1">
+            <stop stop-color="#e06138"/>
+            <stop offset=".4" stop-color="#a13930"/>
+            <stop offset="1" stop-color="#361e35"/>
+        </linearGradient>
+    </defs>
+    <path fill="url(#sky)" d="M0 0H1000V645H0Z"/>"##);
+    for i in 0..97 {
+        let x = (i * 617 + 43) % 991;
+        let y = (i * i * 11 + 31 * i + 7) % 341;
+        let light = 0.53 + 0.37 * (t * TAU * 2.0 + i as f64 * 2.3).sin();
+        let r = (0.5 + (i % 5) as f64 * 0.31) * light + 0.35;
+        write!(svg, "<circle cx='{}' cy='{}' r='{:.2}' fill='#fff4c5' opacity='{:.2}'/>", x, y, r, light).unwrap();
+    }
+    for (x, y, size) in [(139, 175, 1.1), (262, 66, 0.5), (880, 117, 0.8), (760, 249, 0.7), (64, 308, 0.4), (656, 71, 0.45)] {
+        let scale = size * (0.8 + 0.22 * (TAU * t * 3.0 + x as f64).sin());
+        write!(svg, "<path transform='translate({} {}) scale({:.2})' fill='#ffeaab' d='M0 -18Q1 -1 12 0Q1 1 0 18Q-1 1 -12 0Q-1 -1 0 -18'/>", x, y, scale).unwrap();
+    }
+    svg.push_str(r##"
+    <circle cx="468" cy="343" r="376" fill="url(#flare)"/>
+    <circle cx="468" cy="343" r="230" fill="none" stroke="#ffba72" stroke-opacity=".46" stroke-width="1.5"/>
+    <circle cx="468" cy="343" r="219" fill="url(#sun)"/>
+    <path fill="#ffad58" d="M126 358L362 356L380 359ZM158 368L273 365L314 368ZM535 197L696 195L741 198Z"/>
+    <path fill="#f46440" d="M630 368L877 372L692 376ZM98 399L380 393L511 398ZM635 394L766 396L641 401Z"/>
+    <path fill="#ffba61" d="M0 426L203 423L112 429H0M684 421L806 416L1000 417V420ZM743 447L852 443L962 445Z"/>
+    <path fill="#d35840" d="M0 497L59 482L107 479L146 462L227 458L237 432L269 428L295 430L306 455L368 461L445 504L710 469L843 482L1000 441V675H0Z"/>
+    <path fill="#a23c43" d="M0 430L39 425L64 430L72 455L78 510L108 528L131 528L160 548L201 558L307 569L365 632H0Z
+        M730 576L838 521L854 503L866 495L873 461L882 459L885 442L905 441L909 473L915 480L930 478L938 395L943 374L992 373L1000 365V650H730Z"/>
+    <path fill="#ec7342" d="M39 425L64 430L72 455L78 510L108 528L64 517L60 480L53 509ZM943 374L960 373L951 407L949 475L971 492L937 485L907 510L929 476ZM885 442L898 442L891 459L888 488L866 495L873 461L882 459Z"/>
+    <path fill="#702a42" d="M0 512L24 518L87 551L134 559L188 599L711 582L856 541L937 522L1000 485V668H0Z"/>
+    <path fill="#411f39" d="M0 550L147 586L236 608L818 583L941 570L1000 550V723H0Z"/>
+    <g fill="#17162d">
+        <path d="M83 656L78 556Q47 551 47 522L46 496Q53 481 60 496L61 517Q62 534 78 535L76 469C76 446 100 443 101 469L99 514Q116 513 115 496L115 479C117 467 130 467 131 479L130 505Q127 532 100 536L108 655Z"/>
+        <path d="M924 667L919 571Q900 568 898 547L897 526Q901 515 908 524L910 543Q912 556 919 555L920 490Q929 475 935 490L937 537Q950 537 950 522L951 499Q957 491 961 500L961 532Q959 548 938 552L942 670Z"/>
+        <path d="M0 588L103 606L199 635L805 631L939 598L1000 591V701H0Z"/>
+    </g>
+    <path fill="#fb8751" d="M78 521L76 469Q76 451 89 452Q80 457 80 471L82 514ZM115 496L115 479Q116 469 123 470L118 492ZM920 549L920 490L925 485Z"/>
+    <path fill="url(#sand)" d="M0 701Q104 656 271 669H759Q895 650 1000 681V1000H0Z"/>
+    <path fill="#f38345" d="M0 701Q117 645 348 670L107 681L140 684L0 718ZM838 662Q935 645 1000 681V700L917 679L942 678Z"/>
+    <path fill="#682338" d="M0 766L182 729L240 746L54 773L114 775L0 802ZM798 732L1000 728V746L927 740L951 750ZM277 926L602 906L782 912L535 917L693 925Z"/>
+    <ellipse cx="524" cy="815" rx="400" ry="67" fill="#4e1d31"/>
+    <ellipse cx="500" cy="810" rx="351" ry="62" fill="#1a1025"/>
+    <path fill="#ea6a38" d="M127 844L269 863L201 862ZM684 874L866 846L816 864ZM351 890L591 889L412 895ZM79 737L101 729L87 739Z"/>
+    "##);
+}
+
+pub fn foreground(svg: &mut String, t: f64) {
+    // Chipped stones, then the two banks of agave in silhouette.
+    for i in 0..65 {
+        let x = (i * 281 + 31) % 1009;
+        let y = 875 + (i * i * 3 + 17 * i) % 125;
+        let size = 0.15 + (i % 7) as f64 * 0.11;
+        write!(svg, "<g transform='translate({} {}) scale({:.2})'>", x, y, size).unwrap();
+        svg.push_str(r##"<path fill="#27142b" d="M-16 1L-8 -6L2 -7L9 0L27 3Z"/><path fill="#bd4b36" d="M-16 1L-8 -6L2 -7L-5 -4Z"/></g>"##);
+    }
+    svg.push_str(r##"
+        <path fill="#121429" d="M0 804L66 817L105 869L160 893L195 935L248 958L303 1000H0ZM1000 793L925 837L862 925L796 944L715 1000H1000Z"/>
+        <path fill="#4c2238" d="M0 804L67 816L105 869L59 837L33 854ZM113 882L160 893L195 935L155 908ZM862 925L925 837L954 821L933 859L909 866ZM796 944L824 937L756 986Z"/>
+    "##);
+    for (x, y, size) in [(48, 919, 1.0_f64), (952, 938, -1.18), (216, 994, 0.48), (820, 990, -0.38)] {
+        write!(svg, "<g transform='translate({} {}) scale({:.2} {:.2})'>", x, y, size, size.abs()).unwrap();
+        for i in 0..9 {
+            let angle = i as f64 * 18.0 - 65.0 + 2.0 * (t * TAU * 2.0 + i as f64).sin();
+            let height = 0.7 + (i * 3 % 7) as f64 * 0.09;
+            write!(svg, "<g transform='rotate({:.2}) scale(1 {:.2})'>", angle, height).unwrap();
+            svg.push_str(r##"<path d="M0 10Q-30 -60 0 -148Q-3 -104 7 -72Q24 -22 0 10" fill="#0c1324"/><path d="M-11 -93L0 -148L-2 -114L4 -73L-4 -104Z" fill="#285055"/></g>"##);
+        }
+        svg.push_str("</g>");
+    }
+    for i in 0..38 {
+        let phase = t * TAU + i as f64;
+        let x = (i * 109 + 53) as f64 % 1000.0 + 22.0 * phase.sin();
+        let y = 352.0 + (i * i * 11 + 17 * i) as f64 % 607.0 + 46.0 * phase.cos();
+        let light = 0.45 + 0.42 * (phase * 3.0).sin();
+        write!(svg, "<circle cx='{:.2}' cy='{:.2}' r='1.6' opacity='{:.2}' fill='#ffe295'/>", x, y, light).unwrap();
+    }
+}
