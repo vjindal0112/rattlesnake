@@ -131,7 +131,7 @@ impl Spine {
         for i in 0..diamonds {
             centers.push((i as f64 + 0.5) * pitch);
         }
-        self.paint(svg, &centers, pitch);
+        self.paint(svg, &centers, pitch, 0.0, (self.sections.len() - 1) as f64);
     }
 
     pub fn neck_skin(&self, svg: &mut String) {
@@ -139,20 +139,25 @@ impl Spine {
         for i in 0..13_u32 {
             centers.push(motion::diamond(i) as f64);
         }
-        self.paint(svg, &centers, 104.0);
+        // The neck crosses over the returning coil. Finish the far layer,
+        // including its diamonds, before drawing the neck. Join the layers
+        // on the straight belly with a short overlap to hide the seam.
+        let length = (self.sections.len() - 1) as f64;
+        self.paint(svg, &centers[9..], 104.0, 912.0, length);
+        self.paint(svg, &centers[..9], 104.0, 0.0, 920.0);
     }
 
-    fn paint(&self, svg: &mut String, centers: &[f64], pitch: f64) {
+    fn paint(&self, svg: &mut String, centers: &[f64], pitch: f64, start: f64, end: f64) {
         let length = (self.sections.len() - 1) as f64;
-        self.strip(svg, 0.0, length, -1.08, 1.09, "#100f20");
-        self.strip(svg, 0.0, length, -1.0, 1.0, "#d77642");
-        self.strip(svg, 0.0, length, -1.0, 0.91, "#ffcf82");
-        self.strip(svg, 0.0, length, -1.0, 0.77, "#ffe7a7");
-        self.strip(svg, 0.0, length, -1.0, 0.68, "#101d2b");
-        self.strip(svg, 0.0, length, -0.95, 0.60, "#16434a");
-        self.strip(svg, 0.0, length, -0.95, 0.28, "#24716d");
-        self.strip(svg, 0.0, length, -0.95, -0.54, "#43a18d");
-        self.strip(svg, 0.0, length, -1.0, -0.93, "#ffdc88");
+        self.strip(svg, start, end, -1.08, 1.09, "#100f20");
+        self.strip(svg, start, end, -1.0, 1.0, "#d77642");
+        self.strip(svg, start, end, -1.0, 0.91, "#ffcf82");
+        self.strip(svg, start, end, -1.0, 0.77, "#ffe7a7");
+        self.strip(svg, start, end, -1.0, 0.68, "#101d2b");
+        self.strip(svg, start, end, -0.95, 0.60, "#16434a");
+        self.strip(svg, start, end, -0.95, 0.28, "#24716d");
+        self.strip(svg, start, end, -0.95, -0.54, "#43a18d");
+        self.strip(svg, start, end, -1.0, -0.93, "#ffdc88");
 
         for &x in centers {
             self.diamond(svg, x, -0.18, pitch * 0.53, 0.74, "#101728");
@@ -174,7 +179,10 @@ impl Spine {
             let y = -0.88 + row as f64 * 0.14;
             let mut x = spacing * (0.6 + (row % 2) as f64 * 0.5);
             svg.push_str("<path fill='#070d20' opacity='.28' d='");
-            while x + 6.0 < length {
+            while x < start {
+                x += spacing;
+            }
+            while x + 6.0 < length && x < end {
                 svg.push('M');
                 self.at(svg, x - 6.0, y);
                 self.at(svg, x, y + 0.069);
@@ -188,7 +196,10 @@ impl Spine {
 
         svg.push_str("<path fill='#652b2b' opacity='.64' d='");
         let mut x = pitch / 8.0;
-        while x < length {
+        while x < start {
+            x += pitch / 6.0;
+        }
+        while x < end {
             svg.push('M');
             self.at(svg, x - 4.0, 0.65);
             self.at(svg, x, 0.65);
