@@ -1,4 +1,5 @@
 use std::fmt::Write;
+use crate::TAU;
 
 type Point = (f64, f64);
 
@@ -25,6 +26,35 @@ pub struct Spine {
 impl Spine {
     pub fn new(start: Point, radius: f64) -> Spine {
         Spine { sections: Vec::new(), tip: start, radius, remainder: 0.0 }
+    }
+
+    // Work back from the fixed joint at (300, 574). The two circular
+    // arcs turn in opposite directions and meet the straights tangentially.
+    pub fn neck(shape: &motion::Lengths) -> Spine {
+        let mut spine = Spine::new((300.0, 574.0), 66.0);
+        let turn_radius = shape.turn as f64 / (5.0 * TAU);
+        let root_radius = shape.root as f64 / (2.5 * TAU);
+        let head_x = 300.0 + root_radius + (shape.lower as f64 - shape.upper as f64) / 10.0;
+        // The first section of the front coil supplies the shared endpoint.
+        for distance in 0..680_u32 {
+            let s = motion::travel(shape, distance * 10);
+            let turn = s.turn as f64 / (10.0 * turn_radius);
+            let root = s.root as f64 / (10.0 * root_radius);
+            let x = head_x + (s.upper as f64 - s.lower as f64) / 10.0
+                + turn_radius * turn.sin() - root_radius * root.sin();
+            let y = 574.0 - root_radius * root.cos() - turn_radius * (1.0 + turn.cos());
+            let angle = turn - root;
+            let radius = 48.0 + 18.0 * distance as f64 / 680.0;
+            spine.sections.push(Section {
+                center: (x, y),
+                normal: (-angle.sin() * radius, angle.cos() * radius),
+            });
+        }
+        spine
+    }
+
+    pub fn start(&self) -> Point {
+        self.sections[0].center
     }
 
     pub fn bend(&mut self, a: Point, b: Point, end: Point, radius: f64) {
@@ -96,6 +126,23 @@ impl Spine {
     }
 
     pub fn skin(&self, svg: &mut String, diamonds: usize) {
+        let pitch = (self.sections.len() - 1) as f64 / diamonds as f64;
+        let mut centers = Vec::new();
+        for i in 0..diamonds {
+            centers.push((i as f64 + 0.5) * pitch);
+        }
+        self.paint(svg, &centers, pitch);
+    }
+
+    pub fn neck_skin(&self, svg: &mut String) {
+        let mut centers = Vec::new();
+        for i in 0..13_u32 {
+            centers.push(motion::diamond(i) as f64);
+        }
+        self.paint(svg, &centers, 104.0);
+    }
+
+    fn paint(&self, svg: &mut String, centers: &[f64], pitch: f64) {
         let length = (self.sections.len() - 1) as f64;
         self.strip(svg, 0.0, length, -1.08, 1.09, "#100f20");
         self.strip(svg, 0.0, length, -1.0, 1.0, "#d77642");
@@ -107,9 +154,7 @@ impl Spine {
         self.strip(svg, 0.0, length, -0.95, -0.54, "#43a18d");
         self.strip(svg, 0.0, length, -1.0, -0.93, "#ffdc88");
 
-        let pitch = length / diamonds as f64;
-        for i in 0..diamonds {
-            let x = (i as f64 + 0.5) * pitch;
+        for &x in centers {
             self.diamond(svg, x, -0.18, pitch * 0.53, 0.74, "#101728");
             self.diamond(svg, x, -0.18, pitch * 0.46, 0.66, "#ffda85");
             self.diamond(svg, x, -0.18, pitch * 0.40, 0.58, "#e57239");

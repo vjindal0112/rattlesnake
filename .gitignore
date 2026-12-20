@@ -1,2 +1,4 @@
 .render.*
 rattlesnake.mp4
+/bazel-*
+/MODULE.bazel.lock

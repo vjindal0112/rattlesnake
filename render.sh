@@ -16,7 +16,8 @@ trap 'rm -rf "$work"' EXIT
     "global=$lib/global/src/lib.rt,core" \
     "alloc=$lib/alloc/src/lib.rt,core,global" \
     "std=$lib/std/src/lib.rt,core,access,alloc,global,heap,os" \
-    snake=src/main.rt,core,std
+    motion=motion/src/lib.rt,core \
+    snake=src/main.rt,core,std,motion
 
 (cd "$work" && ./snake)
 ffmpeg -v error -framerate 48 -i "$work/frame%d.svg" \

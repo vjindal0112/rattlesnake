@@ -1,0 +1,63 @@
+#![targets("x86_64-linux")]
+
+// Arc lengths in tenths of a drawing unit, starting at the head.
+#[derive(Drop)]
+pub struct Lengths {
+    pub upper: u32,
+    pub turn: u32,
+    pub lower: u32,
+    pub root: u32,
+}
+
+// Spend the slack on opening the U-turn and on the return straight.
+// The semicircle has zero horizontal displacement. From the fixed root
+// tangent the head reaches left by upper - lower, at most 460 ticks.
+// Using π < 22/7, the half and quarter turns both have radius ≥ 840 ticks.
+#[total]
+pub fn layout(opening: u32, retreat: u32) -> Lengths
+    ensures total_length { result.upper + result.turn + result.lower + result.root ≡ 6800 }
+    ensures clearance { 2640 ≤ result.turn × 1100 ≤ result.lower × result.root ≡ 1500 }
+    ensures radii { 22 * 840 ≤ 7 * result.turn × 11 * 840 ≤ 7 * result.root }
+    ensures reach { result.upper ≤ result.lower + 460 }
+    ensures limiting { result.upper ≡ result.lower + 460 → result.turn ≡ 2640 × result.lower ≡ 1100 }
+    ensures attainable { opening ≡ 0 → retreat ≡ 0 → result.upper ≡ result.lower + 460 }
+    ensures cost { opening + retreat ≤ 1560 → result.upper + opening + retreat ≡ 1560 }
+{
+    let extra = if opening > 1560 { 1560 } else { opening };
+    let slack = 1560 - extra;
+    let back = if retreat > slack { slack } else { retreat };
+    Lengths { upper: slack - back, turn: 2640 + extra, lower: 1100 + back, root: 1500 }
+}
+
+// Split any material coordinate into distances traveled on the four
+// pieces. A piece can only be entered after the previous one is full.
+#[total]
+pub fn travel(shape: &Lengths, distance: u32) -> Lengths
+    requires { shape.now.upper + shape.now.turn + shape.now.lower + shape.now.root ≡ 6800 }
+    requires { distance ≤ 6800 }
+    ensures attached { result.upper + result.turn + result.lower + result.root ≡ distance }
+    ensures bounds {
+        result.upper ≤ shape.now.upper × result.turn ≤ shape.now.turn ×
+        result.lower ≤ shape.now.lower × result.root ≤ shape.now.root
+    }
+    ensures ordered {
+        (0 < result.turn → result.upper ≡ shape.now.upper) ×
+        (0 < result.lower → result.turn ≡ shape.now.turn) ×
+        (0 < result.root → result.lower ≡ shape.now.lower)
+    }
+{
+    let upper = if distance < shape.upper { distance } else { shape.upper };
+    let remaining = distance - upper;
+    let turn = if remaining < shape.turn { remaining } else { shape.turn };
+    let remaining = remaining - turn;
+    let lower = if remaining < shape.lower { remaining } else { shape.lower };
+    Lengths { upper, turn, lower, root: remaining - lower }
+}
+
+#[total]
+pub fn diamond(index: u32) -> u32
+    requires { index < 13 }
+    ensures { result ≡ 52 + 104 * index }
+{
+    52 + 104 * index
+}
