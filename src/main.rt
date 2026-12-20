@@ -50,7 +50,7 @@ fn tail(svg: &mut String, t: f64) {
     svg.push_str("</g></g></g>");
 }
 
-fn snake(svg: &mut String, t: f64) {
+fn snake(svg: &mut String, t: f64, portrait: &str) {
     let phase = t * TAU;
     let breath = (phase * 2.0).sin();
     let lift = pulse(t, 0.26, 0.16) + pulse(t, 0.73, 0.17);
@@ -77,8 +77,6 @@ fn snake(svg: &mut String, t: f64) {
 
     let mut neck = Spine::neck(&shape);
     let (x, y) = neck.start();
-    let dx = x - 435.0;
-    let dy = y - 280.0;
     neck.bend((300.0, 633.0), (357.0, 670.0), (410.0, 670.0), 69.0);
     neck.bend((475.0, 670.0), (540.0, 670.0), (604.0, 670.0), 69.0);
     neck.bend((649.3, 670.0), (686.0, 633.3), (686.0, 588.0), 69.0);
@@ -93,67 +91,41 @@ fn snake(svg: &mut String, t: f64) {
         </radialGradient>
         <ellipse cx="492" cy="562" rx="188" ry="59" fill="url(#shade)"/>"##);
 
-    write!(svg, "<g transform='translate({:.2} {:.2}) rotate({:.2} 435 280)'>", dx, dy, 4.0 * breath - 7.0 * lunge).unwrap();
-    head(svg, t);
+    // Pivot the cutout at the point where the neck meets the cheek.
+    let tilt = 4.0 * breath - 5.0 * lift + 7.0 * lunge;
+    let zoom = 1.0 + 0.045 * lunge;
+    write!(svg, "<g transform='translate({:.2} {:.2}) rotate({:.2}) scale({:.3}) translate(-343 -308)'>",
+        x, y, tilt, zoom).unwrap();
+    write!(svg, "<image x='160' y='100' width='285' height='355' xlink:href='data:image/png;base64,{}'/>", portrait).unwrap();
+    tongue(svg, t, lunge);
     svg.push_str("</g>");
 }
 
-fn head(svg: &mut String, t: f64) {
+fn tongue(svg: &mut String, t: f64, lunge: f64) {
     let flick = pulse(t, 0.10, 0.068) + pulse(t, 0.41, 0.059)
         + pulse(t, 0.495, 0.042) + pulse(t, 0.88, 0.061);
-    if flick > 0.01 {
-        let twist = 15.0 * (TAU * 14.0 * t).sin();
-        write!(svg, "<g transform='translate(257 303) scale({:.3} {:.3}) rotate({:.2})'>", flick, flick.sqrt(), twist).unwrap();
-        svg.push_str(r##"
-            <path d="M0 -6C-39 -10 -56 26 -99 20Q-119 20 -157 4L-119 26L-153 49Q-121 36 -103 30C-51 35 -39 4 0 6Z"
-                fill="#ed3945" stroke="#171125" stroke-width="3" stroke-linejoin="round"/>
-            <path d="M-18 -1C-61 7 -59 30 -111 23Q-74 35 -18 -1" fill="#ff9582"/>
-        </g>"##);
-    }
-    svg.push_str(r##"
-    <g stroke="#0d1322" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M247 289Q237 317 268 328Q340 360 419 342L479 307L366 278Z" fill="#c45d39" stroke-width="7"/>
-        <path d="M248 297Q253 325 309 331Q394 338 428 313L362 292Z" fill="#ffe29b" stroke="none"/>
-        <path d="M264 307L277 325L271 308M287 312L301 332L296 314M314 314L328 334L322 314M342 314L360 332L350 313M373 311L393 327L383 310" fill="#d08246" stroke="none"/>
-        <path d="M242 301Q232 294 236 269Q239 252 263 249L294 243Q334 208 385 204Q472 191 508 241L525 269Q487 298 454 322L425 332L404 313Q329 320 270 305Z"
-            fill="#19434a" stroke-width="8"/>
-        <path d="M239 284Q239 255 265 254L299 246Q353 197 443 211Q486 219 509 252L485 242Q432 226 390 248L321 276Z" fill="#3e9a83" stroke="none"/>
-        <path d="M238 278Q241 254 265 253L296 245Q348 196 438 210Q476 216 500 238Q447 210 392 219L330 234L301 253L262 261Z" fill="#ffe199" stroke="none"/>
-        <path d="M360 246Q440 202 495 241L519 269L452 319L414 306Q445 273 360 246Z" fill="#0e1827" stroke="none"/>
-        <path d="M381 248Q435 231 494 253L502 264L460 295L474 268Z" fill="#ce6532" stroke="none"/>
-        <path d="M385 243Q447 224 493 250L498 258Q438 238 402 250Z" fill="#ffd579" stroke="none"/>
-        <path d="M404 273L456 282L434 303Z" fill="#21665c" stroke="none"/>
-        <path d="M239 285L293 276L320 292L367 283L449 312L425 328L403 309Q349 321 274 303L240 299Z" fill="#ffde91" stroke-width="3"/>
-        <path d="M247 291L287 285L318 299L368 290L414 306L367 299L316 306L276 297Z" fill="#fff4c6" stroke="none"/>
-        <path d="M261 283L267 302M282 280L289 306M301 282L313 310M328 291L337 313M353 287L362 312M379 288L388 310" stroke-width="2" opacity=".65"/>
-        <path d="M244 300Q261 298 289 307Q337 321 401 309" fill="none" stroke-width="5"/>
-        <path d="M254 270Q264 261 270 268Q267 275 255 275Z" fill="#0e1420" stroke-width="2"/>
-        <path d="M286 268Q296 253 309 266L300 281Z" fill="#101322" stroke="#e7af55" stroke-width="3"/>
-        <path d="M321 266Q353 301 389 260Q382 287 350 288Z" fill="#ffb442" stroke="none"/>
-        <circle cx="355" cy="254" r="28" fill="#f67824" stroke-width="7"/>
-        <circle cx="355" cy="254" r="22" fill="#ffd239" stroke="none"/>
-        <path d="M336 261Q351 276 374 260Q355 288 336 261" fill="#fff19c" stroke="none"/>
-    "##);
-    let pupil = 0.85 + 0.4 * (TAU * t).cos();
-    write!(svg, "<path transform='translate(352 254) scale({:.2} 1)' d='M0 -25Q-14 0 0 25Q14 0 0 -25Z' fill='#0b0e1e'/>", pupil).unwrap();
-    svg.push_str(r##"
-        <circle cx="346" cy="249" r="5.5" fill="#fffee1" stroke="none"/>
-        <circle cx="362" cy="261" r="2" fill="#fffacc" stroke="none"/>
-        <path d="M306 236Q348 249 389 218L361 214Q327 217 306 236" fill="#25786d" stroke="none"/>
-        <path d="M307 235Q342 248 388 220" fill="none" stroke-width="7"/>
-        <path d="M311 232Q338 213 372 215L350 223Q326 223 311 232" fill="#ffed9f" stroke="none"/>
-        <path d="M393 220L414 212L431 219L410 226ZM431 220L449 214L467 225L445 226ZM464 227L478 226L492 238ZM392 257L414 257L433 269L411 267ZM451 303L474 291L460 307ZM307 251L317 245L321 255Z" fill="#101c2b" stroke="none"/>
-        <path d="M396 218L410 217L405 221ZM432 218L447 218L442 222ZM419 281L437 285L428 289ZM476 271L487 265L484 276Z" fill="#fbd478" stroke="none"/>
-    </g>"##);
+    let reach = 0.58 + 0.08 * (TAU * 3.0 * t).cos() + 0.33 * flick + 0.20 * lunge;
+    let wave = 6.0 * (TAU * 4.0 * t).sin() + 17.0 * flick * (TAU * 14.0 * t).sin();
+
+    // Keep the tangent fixed at the mouth as the fork flicks up and down.
+    write!(svg, "<g transform='translate(219 371.5) scale({:.3} 1)'>", reach).unwrap();
+    write!(svg, "<path d='M0 -6 C-48 -6 -72 {:.2} -119 {:.2}
+        Q-138 {:.2} -160 {:.2} L-135 {:.2} L-165 {:.2}
+        Q-143 {:.2} -118 {:.2} C-68 {:.2} -46 6 0 6'
+        fill='#fc263e' stroke='#0c1224' stroke-width='3.5' stroke-linejoin='round'/>",
+        22.0 + wave, 14.0 + wave, 11.0 + wave, wave - 2.0,
+        20.0 + wave, 37.0 + wave, 37.0 + wave, 29.0 + wave, 37.0 + wave).unwrap();
+    svg.push_str("</g>");
 }
 
 #[unconfined]
 fn main() {
+    let portrait = std::fs::read_to_string("portrait.b64").unwrap();
     for frame in 0..FRAMES {
         let t = (frame % FRAMES) as f64 / FRAMES as f64;
-        let mut svg = String::from(r##"<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1440" viewBox="0 0 1000 1000">"##);
+        let mut svg = String::from(r##"<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1440" height="1440" viewBox="0 0 1000 1000">"##);
         desert::sky(&mut svg, t);
-        snake(&mut svg, t);
+        snake(&mut svg, t, &portrait);
         desert::foreground(&mut svg, t);
         svg.push_str("</svg>");
         let filename = format!("frame{}.svg", frame);

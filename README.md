@@ -1,8 +1,8 @@
 # Rattlesnake
 
-![Dario Amodei as a diamondback at sunset](dario-rattlesnake.png)
+![Dario Amodei as a diamondback at sunset](rattlesnake.webp)
 
-Still parody based on frame 148 and [Dario Amodei’s Forbes portrait](https://www.forbes.com/profile/dario-amodei/). [Original animation](rattlesnake.webp)
+Animated parody adapted from [the still](dario-rattlesnake.png), based on [Dario Amodei’s Forbes portrait](https://www.forbes.com/profile/dario-amodei/). [Original snake](https://github.com/vjindal0112/rattlesnake/tree/main)
 
 Eight seconds at 48 fps. [Rattle](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle) draws each frame. FFmpeg encodes the 1440 × 1440 MP4 and looping WebP.
 

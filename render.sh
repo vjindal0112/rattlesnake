@@ -19,6 +19,7 @@ trap 'rm -rf "$work"' EXIT
     motion=motion/src/lib.rt,core \
     snake=src/main.rt,core,std,motion
 
+base64 -w 0 src/dario.png > "$work/portrait.b64"
 (cd "$work" && ./snake)
 ffmpeg -v error -framerate 48 -i "$work/frame%d.svg" \
     -vf 'format=yuv420p,noise=c0s=9:c0f=u' -c:v libx264 -crf 16 -movflags +faststart "$work/rattlesnake.mp4" \
